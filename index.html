@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Past Simple Mastery Quiz</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --bg: #f4f7f6;
+            --text: #2c3e50;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #quiz-container {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background: #eee;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+
+        #progress-fill {
+            height: 100%;
+            background: var(--primary);
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+
+        h2 { font-size: 1.5rem; margin-bottom: 25px; min-height: 3em; display: flex; align-items: center; justify-content: center; }
+
+        .options-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        /* Fat-Finger Design */
+        .option-btn {
+            padding: 18px;
+            font-size: 1.1rem;
+            border: 2px solid #ddd;
+            border-radius: 12px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .option-btn:active { transform: scale(0.98); }
+
+        /* Visual Feedback */
+        .correct { background-color: var(--success) !important; color: white; border-color: var(--success) !important; }
+        .wrong { background-color: var(--danger) !important; color: white; border-color: var(--danger) !important; }
+
+        #score-screen { display: none; }
+        .hidden { display: none; }
+
+        .stat-circle {
+            width: 120px;
+            height: 120px;
+            border: 8px solid var(--primary);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            margin: 20px auto;
+            font-weight: bold;
+        }
+
+        button#restart {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <div id="game-ui">
+        <div class="progress-bar-container">
+            <div id="progress-fill"></div>
+        </div>
+        <div id="q-count" style="font-size: 0.8rem; color: #888;">Question 1/20</div>
+        <h2 id="question-text">Loading...</h2>
+        <div class="options-grid" id="options">
+            </div>
+    </div>
+
+    <div id="score-screen">
+        <h1>Quiz Complete!</h1>
+        <div class="stat-circle">
+            <span id="final-percent" style="font-size: 1.5rem;">0%</span>
+        </div>
+        <p id="final-raw">You got 0 out of 20 correct.</p>
+        <button id="restart">Try Again</button>
+    </div>
+</div>
+
+<script>
+    const verbData = [
+        { q: "Yesterday, I ___ a new car.", a: "bought", options: ["bought", "buyed", "buys"] },
+        { q: "She ___ her leg while skiing.", a: "broke", options: ["breaked", "broke", "broken"] },
+        { q: "We ___ too much soda at the party.", a: "drank", options: ["drunk", "drinked", "drank"] },
+        { q: "He ___ the answer to the question.", a: "knew", options: ["knowed", "knew", "known"] },
+        { q: "I ___ my keys this morning.", a: "lost", options: ["lost", "losed", "losen"] },
+        { q: "They ___ to the cinema last night.", a: "went", options: ["goed", "went", "gone"] },
+        { q: "She ___ me a secret.", a: "told", options: ["telled", "told", "tells"] },
+        { q: "I ___ a loud noise downstairs.", a: "heard", options: ["heared", "heard", "hear"] },
+        { q: "We ___ the delicious pizza.", a: "ate", options: ["eated", "ate", "eaten"] },
+        { q: "He ___ a letter to his grandma.", a: "wrote", options: ["writed", "wrote", "write"] },
+        { q: "I ___ my homework at 8 PM.", a: "did", options: ["doed", "done", "did"] },
+        { q: "They ___ for 10 hours!", a: "slept", options: ["sleeped", "slept", "sleep"] },
+        { q: "I ___ about the problem all night.", a: "thought", options: ["thinks", "thought", "thinked"] },
+        { q: "She ___ a beautiful dress.", a: "wore", options: ["wore", "weared", "worn"] },
+        { q: "We ___ our old house last week.", a: "sold", options: ["selled", "sold", "sells"] },
+        { q: "I ___ him at the park.", a: "saw", options: ["seen", "seed", "saw"] },
+        { q: "He ___ a horse on the beach.", a: "rode", options: ["rided", "rode", "riden"] },
+        { q: "I ___ my passport at home.", a: "forgot", options: ["forgetted", "forgotten", "forgot"] },
+        { q: "She ___ English very well.", a: "spoke", options: ["speaked", "spoke", "spoken"] },
+        { q: "They ___ home late.", a: "came", options: ["comed", "came", "come"] }
+    ];
+
+    let currentQ = 0;
+    let score = 0;
+    let timer;
+    let isLocked = false; // Double-tap protection
+    const TIME_LIMIT = 45;
+
+    const qText = document.getElementById('question-text');
+    const optionsBox = document.getElementById('options');
+    const progressFill = document.getElementById('progress-fill');
+    const gameUI = document.getElementById('game-ui');
+    const scoreScreen = document.getElementById('score-screen');
+
+    function initQuiz() {
+        currentQ = 0;
+        score = 0;
+        isLocked = false;
+        gameUI.classList.remove('hidden');
+        scoreScreen.style.display = 'none';
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        if (currentQ >= verbData.length) return showEndScreen();
+        
+        isLocked = false;
+        const data = verbData[currentQ];
+        document.getElementById('q-count').innerText = `Question ${currentQ + 1}/${verbData.length}`;
+        qText.innerText = data.q;
+        optionsBox.innerHTML = '';
+
+        // Shuffle options
+        const shuffled = [...data.options].sort(() => Math.random() - 0.5);
+
+        shuffled.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.addEventListener('click', () => handleSelect(opt, btn));
+            optionsBox.appendChild(btn);
+        });
+
+        startTimer();
+    }
+
+    function startTimer() {
+        clearInterval(timer);
+        let timeLeft = TIME_LIMIT;
+        progressFill.style.transition = 'none';
+        progressFill.style.width = '100%';
+        
+        // Force reflow
+        progressFill.offsetHeight; 
+        
+        progressFill.style.transition = `width ${TIME_LIMIT}s linear`;
+        progressFill.style.width = '0%';
+
+        timer = setTimeout(() => {
+            if (!isLocked) handleSelect("__TIMEOUT__", null);
+        }, TIME_LIMIT * 1000);
+    }
+
+    function handleSelect(choice, btn) {
+        if (isLocked) return; // Prevent double taps
+        isLocked = true;
+        clearInterval(timer);
+
+        const correctAns = verbData[currentQ].a.trim().toLowerCase();
+        const userChoice = choice.trim().toLowerCase();
+
+        // Highlight buttons
+        const allBtns = document.querySelectorAll('.option-btn');
+        allBtns.forEach(b => {
+            if (b.innerText.trim().toLowerCase() === correctAns) {
+                b.classList.add('correct');
+            }
+        });
+
+        if (userChoice === correctAns) {
+            score++;
+        } else if (btn) {
+            btn.classList.add('wrong');
+        }
+
+        // Wait for visual feedback then move on
+        setTimeout(() => {
+            currentQ++;
+            loadQuestion();
+        }, 1200);
+    }
+
+    function showEndScreen() {
+        gameUI.classList.add('hidden');
+        scoreScreen.style.display = 'block';
+        const percent = Math.round((score / verbData.length) * 100);
+        document.getElementById('final-percent').innerText = `${percent}%`;
+        document.getElementById('final-raw').innerText = `You got ${score} out of ${verbData.length} correct.`;
+    }
+
+    document.getElementById('restart').addEventListener('click', initQuiz);
+
+    // Start on load
+    initQuiz();
+</script>
+
+</body>
+</html>
